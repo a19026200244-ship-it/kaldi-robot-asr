@@ -1,0 +1,9 @@
+mfcc/
+mfcc_perturbed/
+mfcc_perturbed_hires/
+database/
+exp/
+data/
+*.wav
+*.log
+tmp/

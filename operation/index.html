@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>机器狗语音交互系统 - 变电站巡检专用</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600&family=Noto+Sans+SC:wght@300;400;700&display=swap"
+        rel="stylesheet">
+    <style>
+        :root {
+            --primary: #00f2fe;
+            --secondary: #4facfe;
+            --bg: #0a0e17;
+            --card-bg: rgba(255, 255, 255, 0.05);
+            --text: #e0e6ed;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Outfit', 'Noto Sans SC', sans-serif;
+            background: var(--bg);
+            background-image:
+                radial-gradient(circle at 10% 20%, rgba(79, 172, 254, 0.1) 0%, transparent 40%),
+                radial-gradient(circle at 90% 80%, rgba(0, 242, 254, 0.1) 0%, transparent 40%);
+            color: var(--text);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .container {
+            width: 90%;
+            max-width: 800px;
+            background: var(--card-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 24px;
+            padding: 40px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            text-align: center;
+            animation: fadeIn 0.8s ease-out;
+        }
+
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+            background: linear-gradient(to right, var(--primary), var(--secondary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            font-weight: 600;
+        }
+
+        p.subtitle {
+            color: #8892b0;
+            margin-bottom: 40px;
+            letter-spacing: 1px;
+        }
+
+        .visualizer-container {
+            height: 120px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            margin-bottom: 40px;
+        }
+
+        .bar {
+            width: 4px;
+            height: 20px;
+            background: var(--primary);
+            border-radius: 2px;
+            transition: height 0.1s ease;
+        }
+
+        .controls {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+        }
+
+        #recordBtn {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, var(--primary), var(--secondary));
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 0 30px rgba(0, 242, 254, 0.3);
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+
+        #recordBtn.recording {
+            animation: pulse 1.5s infinite;
+            background: #ff4b2b;
+        }
+
+        .icon-mic {
+            width: 40px;
+            height: 40px;
+            fill: white;
+        }
+
+        .status-text {
+            font-size: 1.1rem;
+            height: 1.5rem;
+            color: var(--secondary);
+            font-weight: 300;
+        }
+
+        .result-area {
+            margin-top: 40px;
+            padding: 20px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 16px;
+            min-height: 100px;
+            text-align: left;
+            border-left: 4px solid var(--primary);
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.5s ease;
+        }
+
+        .result-area.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .result-label {
+            font-size: 0.8rem;
+            color: #8892b0;
+            text-transform: uppercase;
+            margin-bottom: 8px;
+        }
+
+        #transcript {
+            font-size: 1.2rem;
+            line-height: 1.6;
+            color: white;
+        }
+
+        @keyframes pulse {
+            0% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(255, 75, 43, 0.7);
+            }
+
+            70% {
+                transform: scale(1.05);
+                box-shadow: 0 0 0 20px rgba(255, 75, 43, 0);
+            }
+
+            100% {
+                transform: scale(1);
+                box-shadow: 0 0 0 0 rgba(255, 75, 43, 0);
+            }
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(30px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .loader {
+            display: none;
+            width: 24px;
+            height: 24px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>机器狗 ASR 交互终端</h1>
+        <p class="subtitle">变电站高噪环境语音识别系统 v2.0</p>
+
+        <div class="visualizer-container" id="visualizer"></div>
+
+        <div class="controls">
+            <button id="recordBtn">
+                <svg class="icon-mic" viewBox="0 0 24 24">
+                    <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3z" />
+                    <path
+                        d="M17 11c0 2.76-2.24 5-5 5s-5-2.24-5-5H5c0 3.53 2.61 6.43 6 6.92V21h2v-3.08c3.39-.49 6-3.39 6-6.92h-2z" />
+                </svg>
+            </button>
+            <div class="status-text" id="status">点击图标开始录音</div>
+            <div class="loader" id="loader"></div>
+        </div>
+
+        <div class="result-area" id="resultArea">
+            <div class="result-label">识别结果</div>
+            <div id="transcript">等待指令输入...</div>
+        </div>
+    </div>
+
+    <script>
+        // --- WAV Encoder 核心逻辑 ---
+        function writeString(view, offset, string) {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        }
+
+        function encodeWAV(samples, sampleRate) {
+            const buffer = new ArrayBuffer(44 + samples.length * 2);
+            const view = new DataView(buffer);
+            writeString(view, 0, 'RIFF');
+            view.setUint32(4, 36 + samples.length * 2, true);
+            writeString(view, 8, 'WAVE');
+            writeString(view, 12, 'fmt ');
+            view.setUint32(16, 16, true);
+            view.setUint16(20, 1, true);
+            view.setUint16(22, 1, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, sampleRate * 2, true);
+            view.setUint16(32, 2, true);
+            view.setUint16(34, 16, true);
+            writeString(view, 36, 'data');
+            view.setUint32(40, samples.length * 2, true);
+            let offset = 44;
+            for (let i = 0; i < samples.length; i++, offset += 2) {
+                let s = Math.max(-1, Math.min(1, samples[i]));
+                view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            }
+            return new Blob([view], { type: 'audio/wav' });
+        }
+
+        // --- 录音逻辑 ---
+        let audioContext;
+        let processor;
+        let input;
+        let samples = [];
+        const recordBtn = document.getElementById('recordBtn');
+        const statusText = document.getElementById('status');
+        const transcriptText = document.getElementById('transcript');
+        const resultArea = document.getElementById('resultArea');
+        const loader = document.getElementById('loader');
+        const visualizer = document.getElementById('visualizer');
+
+        for (let i = 0; i < 30; i++) {
+            const bar = document.createElement('div');
+            bar.className = 'bar';
+            visualizer.appendChild(bar);
+        }
+        const bars = document.querySelectorAll('.bar');
+
+        recordBtn.onclick = async () => {
+            if (audioContext && audioContext.state === 'running') {
+                stopRecording();
+                return;
+            }
+            startRecording();
+        };
+
+        async function startRecording() {
+            samples = [];
+            audioContext = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            input = audioContext.createMediaStreamSource(stream);
+            processor = audioContext.createScriptProcessor(4096, 1, 1);
+
+            processor.onaudioprocess = (e) => {
+                const data = e.inputBuffer.getChannelData(0);
+                samples.push(...data);
+                // 动画效果
+                bars.forEach(bar => {
+                    const height = Math.random() * 80 + 10;
+                    bar.style.height = height + 'px';
+                });
+            };
+
+            input.connect(processor);
+            processor.connect(audioContext.destination);
+
+            recordBtn.classList.add('recording');
+            statusText.innerText = '正在录音... 点击停止';
+            resultArea.classList.remove('visible');
+        }
+
+        function stopRecording() {
+            processor.disconnect();
+            input.disconnect();
+            audioContext.close();
+
+            recordBtn.classList.remove('recording');
+            statusText.innerText = '正在处理音频...';
+            loader.style.display = 'block';
+            bars.forEach(bar => bar.style.height = '20px');
+
+            const wavBlob = encodeWAV(samples, 16000);
+            sendToKaldi(wavBlob);
+        }
+
+        async function sendToKaldi(blob) {
+            const formData = new FormData();
+            formData.append('file', blob, 'recording.wav');
+
+            try {
+                const response = await fetch('/recognize', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+
+                loader.style.display = 'none';
+                statusText.innerText = '识别完成';
+                resultArea.classList.add('visible');
+
+                if (data.status === 'success') {
+                    transcriptText.innerText = data.text;
+                } else {
+                    transcriptText.innerText = '错误: ' + data.message;
+                }
+            } catch (err) {
+                loader.style.display = 'none';
+                statusText.innerText = '网络错误';
+                console.error('上传失败:', err);
+            }
+        }
+    </script>
+</body>
+
+</html>
